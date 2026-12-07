@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>文章收藏庫 — 本機全文檢索與深度解析</title>
+  <link rel="stylesheet" href="/static/app.css?v={{V}}">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-brand">
+      <span class="brand-mark" aria-hidden="true">文</span>
+      <div>
+        <h1 class="brand-title">文章收藏庫</h1>
+        <p class="brand-sub" id="statsSummary">載入中…</p>
+      </div>
+    </div>
+
+    <div class="topbar-search">
+      <label class="sr-only" for="searchInput">搜尋文章</label>
+      <input
+        id="searchInput"
+        type="search"
+        placeholder="全文檢索標題、作者、標籤、繁中解析或原文（按 / 快速搜尋）…"
+        autocomplete="off"
+        spellcheck="false"
+      >
+      <button id="clearSearchBtn" class="icon-btn hidden" type="button" title="清除搜尋">✕</button>
+    </div>
+
+    <div class="topbar-actions">
+      <button id="openCaptureBtn" class="primary-btn" type="button">＋ 新增收錄</button>
+      <select id="sourceFilter" class="select-input" aria-label="依來源篩選">
+        <option value="">全部來源</option>
+        <option value="x_article">X 長文</option>
+        <option value="x_post">X 貼文</option>
+        <option value="web_guide">網頁指南</option>
+        <option value="github">GitHub</option>
+        <option value="youtube">YouTube 影片</option>
+        <option value="note">內部筆記</option>
+      </select>
+      <button id="themeToggle" class="ghost-btn" type="button" title="切換深色／淺色模式">深色模式</button>
+    </div>
+  </header>
+
+  <section class="filter-bar" aria-label="狀態與標籤篩選">
+    <div class="status-pills" id="statusPills" role="tablist" aria-label="狀態篩選"></div>
+    <div class="tag-strip-wrap">
+      <span class="filter-label">標籤</span>
+      <div class="tag-strip" id="tagStrip"></div>
+    </div>
+  </section>
+
+  <main class="workspace">
+    <aside class="sidebar" aria-label="文章清單">
+      <div class="sidebar-header">
+        <span id="listCountLabel">0 篇文章</span>
+        <button id="resetFiltersBtn" class="text-btn hidden" type="button">重設篩選</button>
+      </div>
+      <div class="article-list" id="articleList"></div>
+    </aside>
+
+    <section class="reader" id="readerPane" aria-label="文章閱讀區">
+      <div class="reader-empty" id="readerEmpty">
+        <p class="empty-title">從左側選擇一篇文章開始閱讀</p>
+        <p class="empty-sub">支援並排對照繁體中文深度解析與原文、即時 SQLite FTS5 全文檢索、附圖燈箱與一鍵複製 AI 引用路徑。</p>
+      </div>
+
+      <article class="reader-content hidden" id="readerContent">
+        <div class="article-head">
+          <div class="head-meta-row">
+            <span class="source-badge" id="detailSourceType"></span>
+            <span class="meta-text" id="detailAuthor"></span>
+            <span class="meta-sep">·</span>
+            <span class="meta-text" id="detailDates"></span>
+            <a class="ext-link hidden" id="detailSourceUrl" target="_blank" rel="noopener noreferrer">原文連結 ↗</a>
+            <a class="ext-link hidden" id="detailRawLink" target="_blank" rel="noopener noreferrer">原頁 HTML 快照 ↗</a>
+          </div>
+
+          <h2 class="detail-title-zh" id="detailTitleZh"></h2>
+          <p class="detail-title-orig" id="detailTitleOrig"></p>
+          <div class="detail-tags" id="detailTags"></div>
+
+          <div class="offline-ref-banner hidden" id="offlineRefBanner">
+            <strong>本機完整離線大檔：</strong><code id="offlineRefPath"></code>
+          </div>
+
+          <div class="toolbar-row">
+            <div class="view-switcher" role="group" aria-label="檢視模式">
+              <button class="seg-btn active" data-mode="split" type="button">並排雙欄</button>
+              <button class="seg-btn" data-mode="zh" type="button">只看解析</button>
+              <button class="seg-btn" data-mode="source" type="button">只看原文</button>
+            </div>
+
+            <div class="action-controls">
+              <label class="status-select-wrap">
+                <span>狀態</span>
+                <select id="detailStatusSelect" class="select-input"></select>
+              </label>
+              <button id="openEditBtn" class="ghost-btn" type="button">編輯此篇</button>
+              <button id="toggleNoteEditorBtn" class="ghost-btn" type="button">落地備註</button>
+              <button id="copyEnrichBtn" class="ghost-btn" type="button" title="複製交給 AI Session 補寫繁中深度解析的指令">複製補解析指令</button>
+              <button id="copyAiRefBtn" class="primary-btn" type="button">複製 AI 引用</button>
+            </div>
+          </div>
+
+          <div class="applied-note-box" id="appliedNoteDisplay">
+            <span class="note-kicker">本機落地關聯</span>
+            <span id="appliedNoteText"></span>
+          </div>
+
+          <div class="note-editor hidden" id="noteEditor">
+            <label for="appliedNoteInput" class="note-editor-label">更新落地關聯備註（將寫回 meta.json 並重建索引）</label>
+            <textarea id="appliedNoteInput" rows="2" placeholder="輸入與本機工具、Skill 或專案的關聯說明…"></textarea>
+            <div class="note-editor-actions">
+              <button id="saveNoteBtn" class="primary-btn" type="button">儲存備註</button>
+              <button id="cancelNoteBtn" class="ghost-btn" type="button">取消</button>
+            </div>
+          </div>
+        </div>
+
+        <section class="gallery-section hidden" id="gallerySection" aria-label="本機附圖">
+          <div class="gallery-head">
+            <span class="pane-label">本機附圖（點擊放大檢視）</span>
+            <span class="meta-text" id="galleryCount"></span>
+          </div>
+          <div class="gallery-grid" id="galleryGrid"></div>
+        </section>
+
+        <div class="reading-grid mode-split" id="readingGrid">
+          <div class="reading-pane pane-zh" id="paneZh">
+            <div class="pane-header">
+              <span class="pane-label">繁體中文深度解析</span>
+              <span class="pane-file">zh-tw.md</span>
+            </div>
+            <div class="markdown-body" id="zhBody"></div>
+          </div>
+
+          <div class="reading-pane pane-source" id="paneSource">
+            <div class="pane-header">
+              <span class="pane-label">原文快照</span>
+              <span class="pane-file">source.md</span>
+            </div>
+            <div class="markdown-body" id="sourceBody"></div>
+          </div>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <!-- 收錄專區對話框（貼網址抓取 / 手動新增筆記） -->
+  <div class="modal-backdrop hidden" id="captureModal" role="dialog" aria-modal="true" aria-labelledby="captureModalTitle">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title" id="captureModalTitle">新增收錄專區</h2>
+          <p class="modal-sub">免額外 API 費用：直接抓取公開網頁原文，或手動建立筆記與附圖。</p>
+        </div>
+        <button class="modal-close-btn" id="closeCaptureBtn" type="button" aria-label="關閉">✕</button>
+      </div>
+
+      <div class="modal-tabs" role="tablist">
+        <button class="modal-tab active" id="tabFetchUrl" data-tab="fetch" type="button" role="tab" aria-selected="true">貼網址自動抓原文</button>
+        <button class="modal-tab" id="tabManualNote" data-tab="manual" type="button" role="tab" aria-selected="false">手動新增筆記</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- 分頁 1：貼網址自動抓原文 -->
+        <form id="fetchUrlForm" class="capture-form">
+          <div class="form-field">
+            <label for="fetchUrlInput">公開網址（支援公開網頁、X、GitHub 與 YouTube 影片；會先經過網址安全檢查）</label>
+            <input id="fetchUrlInput" class="text-input" type="url" placeholder="https://example.com/article 或 https://www.youtube.com/watch?v=..." required>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-field">
+              <label for="fetchTagsInput">標籤（選填，逗號分隔）</label>
+              <input id="fetchTagsInput" class="text-input" type="text" placeholder="例如：AI, 工程實踐">
+            </div>
+            <div class="form-field">
+              <label for="fetchStatusSelect">初始狀態</label>
+              <select id="fetchStatusSelect" class="select-input full-width"></select>
+            </div>
+          </div>
+
+          <div class="form-field">
+            <label for="fetchNoteInput">本機落地關聯備註（選填）</label>
+            <input id="fetchNoteInput" class="text-input" type="text" placeholder="可之後再補，或記錄預計套用的本機專案">
+          </div>
+
+          <label class="checkbox-row">
+            <input id="fetchDownloadImages" type="checkbox" checked>
+            <span>自動下載文章附圖（僅收安全光柵圖片 PNG/JPG/WebP/GIF，單張 ≤ 8 MB、最多 12 張）</span>
+          </label>
+
+          <div class="form-error hidden" id="fetchErrorBox" role="alert"></div>
+
+          <div class="modal-footer">
+            <button class="ghost-btn" id="cancelFetchBtn" type="button">取消</button>
+            <button class="primary-btn" id="submitFetchBtn" type="submit">開始安全擷取並入庫</button>
+          </div>
+        </form>
+
+        <!-- 分頁 2：手動新增筆記 -->
+        <form id="manualNoteForm" class="capture-form hidden">
+          <div class="form-grid-2">
+            <div class="form-field">
+              <label for="manualTitleZh">繁體中文標題 *</label>
+              <input id="manualTitleZh" class="text-input" type="text" placeholder="輸入文章或筆記標題" required>
+            </div>
+            <div class="form-field">
+              <label for="manualTitleOrig">原文標題（選填）</label>
+              <input id="manualTitleOrig" class="text-input" type="text" placeholder="省略則同繁中標題">
+            </div>
+          </div>
+
+          <div class="form-grid-3">
+            <div class="form-field">
+              <label for="manualAuthor">作者</label>
+              <input id="manualAuthor" class="text-input" type="text" value="" placeholder="作者名稱（省略則記為未知作者）">
+            </div>
+            <div class="form-field">
+              <label for="manualSourceType">來源類型</label>
+              <select id="manualSourceType" class="select-input full-width">
+                <option value="note" selected>內部筆記</option>
+                <option value="web_guide">網頁指南</option>
+                <option value="x_article">X 長文</option>
+                <option value="x_post">X 貼文</option>
+                <option value="github">GitHub</option>
+                <option value="youtube">YouTube 影片</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="manualStatus">狀態</label>
+              <select id="manualStatus" class="select-input full-width"></select>
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-field">
+              <label for="manualSourceUrl">來源網址（選填，僅 http/https）</label>
+              <input id="manualSourceUrl" class="text-input" type="url" placeholder="https://...">
+            </div>
+            <div class="form-field">
+              <label for="manualTags">標籤（逗號分隔）</label>
+              <input id="manualTags" class="text-input" type="text" placeholder="例如：筆記, AI">
+            </div>
+          </div>
+
+          <div class="form-field">
+            <label for="manualNote">落地關聯備註（選填）</label>
+            <input id="manualNote" class="text-input" type="text" placeholder="與本機專案／Skill 的關聯說明">
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-field">
+              <label for="manualZhMd">繁體中文筆記／解析（zh-tw.md，與原文至少填一項）</label>
+              <textarea id="manualZhMd" class="textarea-input" rows="7" placeholder="支援 Markdown 語法…"></textarea>
+            </div>
+            <div class="form-field">
+              <label for="manualSourceMd">原文內容（source.md，選填）</label>
+              <textarea id="manualSourceMd" class="textarea-input" rows="7" placeholder="可貼上原文或保留空白（將沿用筆記內容）…"></textarea>
+            </div>
+          </div>
+
+          <div class="form-field">
+            <label>光柵附圖上傳（僅接受 PNG / JPG / WebP / GIF，單張 ≤ 8 MB、總量 ≤ 20 MB、最多 16 張）</label>
+            <div class="drop-zone" id="manualDropZone">
+              <input id="manualImagesInput" type="file" multiple accept=".png,.jpg,.jpeg,.webp,.gif,image/png,image/jpeg,image/webp,image/gif" class="hidden">
+              <p>拖放圖片至此，或 <button type="button" class="text-btn" id="manualPickImagesBtn">選擇圖片檔案</button></p>
+            </div>
+            <div class="upload-preview-list" id="manualImagePreview"></div>
+          </div>
+
+          <div class="form-error hidden" id="manualErrorBox" role="alert"></div>
+
+          <div class="modal-footer">
+            <button class="ghost-btn" id="cancelManualBtn" type="button">取消</button>
+            <button class="primary-btn" id="submitManualBtn" type="submit">入庫並重建索引</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- 編輯既有文章對話框 -->
+  <div class="modal-backdrop hidden" id="editModal" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title" id="editModalTitle">編輯文章</h2>
+          <p class="modal-sub" id="editModalSub">儲存前會自動備份既有檔案至 backups/，保留所有原有附圖不刪舊檔。</p>
+        </div>
+        <button class="modal-close-btn" id="closeEditBtn" type="button" aria-label="關閉">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <form id="editArticleForm" class="capture-form">
+          <div class="form-grid-2">
+            <div class="form-field">
+              <label for="editTitleZh">繁體中文標題 *</label>
+              <input id="editTitleZh" class="text-input" type="text" required>
+            </div>
+            <div class="form-field">
+              <label for="editTitleOrig">原文標題</label>
+              <input id="editTitleOrig" class="text-input" type="text">
+            </div>
+          </div>
+
+          <div class="form-grid-3">
+            <div class="form-field">
+              <label for="editAuthor">作者 *</label>
+              <input id="editAuthor" class="text-input" type="text" required>
+            </div>
+            <div class="form-field">
+              <label for="editSourceType">來源類型</label>
+              <select id="editSourceType" class="select-input full-width">
+                <option value="x_article">X 長文</option>
+                <option value="x_post">X 貼文</option>
+                <option value="web_guide">網頁指南</option>
+                <option value="github">GitHub</option>
+                <option value="youtube">YouTube 影片</option>
+                <option value="note">內部筆記</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="editStatus">狀態</label>
+              <select id="editStatus" class="select-input full-width"></select>
+            </div>
+          </div>
+
+          <div class="form-grid-3">
+            <div class="form-field">
+              <label for="editTags">標籤（逗號分隔）</label>
+              <input id="editTags" class="text-input" type="text">
+            </div>
+            <div class="form-field">
+              <label for="editSourceUrl">來源網址（選填，僅 http/https）</label>
+              <input id="editSourceUrl" class="text-input" type="url">
+            </div>
+            <div class="form-field">
+              <label for="editAppliedNote">本機落地關聯備註</label>
+              <input id="editAppliedNote" class="text-input" type="text">
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-field">
+              <label for="editZhMd">繁體中文解析／筆記（zh-tw.md）*</label>
+              <textarea id="editZhMd" class="textarea-input" rows="10" required></textarea>
+            </div>
+            <div class="form-field">
+              <label for="editSourceMd">原文快照（source.md）*</label>
+              <textarea id="editSourceMd" class="textarea-input" rows="10" required></textarea>
+            </div>
+          </div>
+
+          <div class="form-field">
+            <label>追加光柵附圖（保留舊圖不覆蓋；僅接受 PNG / JPG / WebP / GIF）<span class="meta-text" id="editExistingAssetsInfo"></span></label>
+            <div class="drop-zone" id="editDropZone">
+              <input id="editImagesInput" type="file" multiple accept=".png,.jpg,.jpeg,.webp,.gif,image/png,image/jpeg,image/webp,image/gif" class="hidden">
+              <p>拖放新圖片至此，或 <button type="button" class="text-btn" id="editPickImagesBtn">選擇要追加的圖片</button></p>
+            </div>
+            <div class="upload-preview-list" id="editImagePreview"></div>
+          </div>
+
+          <div class="form-error hidden" id="editErrorBox" role="alert"></div>
+
+          <div class="modal-footer">
+            <button class="ghost-btn" id="cancelEditBtn" type="button">取消</button>
+            <button class="primary-btn" id="submitEditBtn" type="submit">儲存變更並重建索引</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="lightbox hidden" id="lightbox" role="dialog" aria-modal="true" aria-label="附圖放大檢視">
+    <button class="lightbox-close" id="lightboxClose" type="button" aria-label="關閉">✕</button>
+    <button class="lightbox-nav prev" id="lightboxPrev" type="button" aria-label="上一張">‹</button>
+    <figure class="lightbox-stage">
+      <img id="lightboxImg" src="" alt="">
+      <figcaption id="lightboxCaption"></figcaption>
+    </figure>
+    <button class="lightbox-nav next" id="lightboxNext" type="button" aria-label="下一張">›</button>
+  </div>
+
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="/static/app.js?v={{V}}" defer></script>
+</body>
+</html>

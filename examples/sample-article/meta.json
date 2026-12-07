@@ -1,0 +1,21 @@
+{
+  "id": "art-001",
+  "slug": "welcome-local-article-vault",
+  "title_zh": "歡迎使用 Local Article Vault：本機文章保存與 FTS5 檢索實戰",
+  "title_orig": "Welcome to Local Article Vault: Local-First Archiving & SQLite FTS5",
+  "author": "Local Article Vault Contributors",
+  "source_type": "web_guide",
+  "source_url": "https://example.com/welcome-local-article-vault",
+  "published_at": "2026-01-15",
+  "saved_at": "2026-01-15",
+  "tags": [
+    "快速開始",
+    "SQLite",
+    "FTS5",
+    "知識管理"
+  ],
+  "status": "待讀",
+  "applied_note": "閱讀完成後可直接在 WebUI 切換狀態、編輯內容或複製 AI 引用路徑",
+  "assets": [],
+  "original_local_source": "examples/sample-article/source.md"
+}

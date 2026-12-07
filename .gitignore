@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+.env
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.swp
+
+# Runtime artifacts & backups
+logs/
+*.log
+backups/
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/*.sqlite
+data/*.sqlite-wal
+data/*.sqlite-shm
+data/catalog.json
+
+# 若要避免個人收藏文章被 commit 到公開遠端，可取消下方兩行註解：
+# articles/*
+# !articles/.gitkeep
