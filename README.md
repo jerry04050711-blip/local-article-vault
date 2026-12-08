@@ -1,33 +1,48 @@
-# Local Article Vault（本機文章收藏庫）
+[English](README.md) | [繁體中文](README.zh-TW.md)
 
-> 零執行期依賴的本機文章永久保存庫：純 Markdown 原文快照＋結構化繁體中文深度解析＋本機光柵附圖＋SQLite FTS5 中英文全文檢索＋原生雙欄對照 WebUI＋跨平台 AI Agent `/save` Skill。
+# Local Article Vault
 
-## 專案簡介
+> A zero-dependency, local-first personal article archive: plain Markdown snapshots, structured bilingual study notes, local raster assets, bilingual CJK + English SQLite FTS5 search, a vanilla dual-pane WebUI, and a cross-host AI Agent `/save` skill.
 
-網路文章、X 長文、技術指南與 YouTube 教學影片隨時可能失效、改版或移至付費牆後方。**Local Article Vault** 採用 **Local-First（純檔案優先）** 設計，將每篇收藏以可長期保存的純文字格式（`meta.json`、`source.md`、`zh-tw.md`、選填 `raw.html` 與本機附圖）落地於自己的硬碟中，並透過純 **Python 3 標準庫＋SQLite FTS5＋原生 HTML/CSS/JS** 提供秒級中英文全文檢索與雙欄閱讀介面。
+## Overview
 
-## 核心特色
+Web articles, technical guides, long-form X posts, and YouTube tutorials frequently break, move behind paywalls, or vanish without notice. **Local Article Vault** takes a **Local-First, Plain-Files-as-Source-of-Truth** approach: every saved entry is stored directly on your own disk as human-readable UTF-8 files (`meta.json`, `source.md`, `zh-tw.md`, optional `raw.html`, and local raster `assets/`).
 
-- **零外部依賴即可開箱運行**：核心 CLI、SQLite FTS5 索引建置器與本機 WebUI 伺服器全數基於 Python 3 標準庫與原生前端，不需 Node 打包工具或資料庫服務。
-- **中英文精準 FTS5 全文檢索**：英文保留完整詞彙與前綴匹配；中文自動切出單字（unigram）與重疊雙字（bigram），搭配 BM25 欄位權重排序（繁中標題 > 原文標題 > 標籤 > 落地備註 > 內文）與安全子字串後備比對。
-- **雙欄對照閱讀與 Pigment 礦物配色**：內建去 AI 味、符合 WCAG AA/AAA 對比的深／淺雙模式介面，支援「並排雙欄 / 只看解析 / 只看原文」切換、鍵盤快捷搜尋（`/`）與附圖燈箱。
-- **WebUI 直接收錄與線上編輯**：
-  - **貼網址自動抓原文（`POST /api/articles/fetch-url`）**：先通過內建 SSRF 安全檢查，一般公開網頁可免依賴直接以標準庫安全擷取（若本機有安裝可選的 `scrapling` 則自動優先使用）；YouTube 公開影片自動分流呼叫可選的 `yt-dlp` 擷取章節、字幕（人工字幕優先，退回自動字幕時鎖定 `*-orig` 原文軌避免機器翻譯軌）與縮圖。
-  - **手動新增筆記（`POST /api/articles`）與線上編輯（`POST /api/articles/<slug>/edit`）**：支援拖放上傳安全光柵附圖、編輯前自動備份至 `backups/`、寫入失敗自動回滾。
-- **多層安全防護**：
-  - HTTP 伺服器僅綁定 `127.0.0.1`，檢查 `Host` 與 `Origin` 防止 DNS Rebinding 與跨站寫入。
-  - 內建 SSRF 網址檢查封鎖 `file://`、本機位址、內網 IP、雲端 metadata 端點與重導向繞過。
-  - 附圖強制驗證副檔名白名單＋檔案開頭魔數（僅允許 PNG/JPG/WebP/GIF），阻擋 SVG/HTML/JS；`/raw/<slug>` 強制套用嚴格 CSP（`default-src 'none'`）。
-  - 自訂防 XSS 原生 Markdown 渲染器（含 Node 自動化 XSS 向量回歸測試）。
-- **無縫銜接 AI Agent 工作流**：支援「一鍵複製 AI 引用」與「一鍵複製補解析指令」，並附帶跨宿主 `/save` Skill 範本（[skill/save/SKILL.md](skill/save/SKILL.md)）。
+Built entirely on the **Python 3 standard library**, **SQLite FTS5**, and **vanilla HTML/CSS/JS**, it requires no Node bundler, no database daemon, and no external cloud account—giving you millisecond full-text search and a side-by-side reader that will remain portable for decades.
 
-## 系統架構與資料流
+## Screenshots
+
+### Light Mineral Theme — Side-by-Side Dual-Pane Reader
+![Local Article Vault Light Dual-Pane Reader](docs/screenshots/webui-light-dual-pane.png)
+
+### Dark Mineral Theme — Live Bilingual SQLite FTS5 Search
+![Local Article Vault Dark Theme with Live FTS5 Search](docs/screenshots/webui-dark-search.png)
+
+### Built-in Capture Modal — Safe URL Fetch & Manual Note Creation
+![Local Article Vault Capture Modal](docs/screenshots/webui-capture-modal.png)
+
+## Key Features
+
+- **Zero Runtime Dependencies**: Core CLI, atomic SQLite FTS5 indexer, and local HTTP WebUI run solely on Python 3.10+ standard library and vanilla frontend assets.
+- **Bilingual CJK + English Full-Text Search (SQLite FTS5)**: Preserves full English tokens with prefix matching while automatically emitting CJK unigrams and overlapping bigrams, ranked with explicit BM25 column weights (`title_zh > title_orig > tags > applied_note > body`) and a safe substring fallback.
+- **Dual-Pane Reader & Mineral Palette**: High-contrast light/dark themes supporting **Split View / Analysis Only / Source Only**, `/` keyboard search shortcut, status workflow pills, tag filters, and an inline image lightbox.
+- **In-Browser Capture & Editing**:
+  - **URL Auto-Capture (`POST /api/articles/fetch-url`)**: Runs built-in SSRF validation first, then safely fetches public web pages with Python `urllib` (automatically preferring optional `scrapling` when installed). Public YouTube links automatically route to optional `yt-dlp` to extract chapters, timestamps, thumbnails, and subtitles (preferring manual tracks, falling back strictly to `*-orig` original-language auto-captions).
+  - **Manual Notes (`POST /api/articles`) & Live Editing (`POST /api/articles/<slug>/edit`)**: Drag-and-drop raster image uploads, automatic pre-write backups to `backups/`, and transactional rollback on write failure.
+- **Defense-in-Depth Local Security**:
+  - Binds exclusively to `127.0.0.1` and verifies `Host` / `Origin` headers to defend against DNS rebinding and cross-origin mutations.
+  - Built-in SSRF guard blocks `file://`, loopback, RFC1918 private subnets, cloud metadata endpoints (`169.254.169.254`), and unsafe redirects.
+  - Raster-only image whitelist validated by both extension and magic bytes (PNG/JPEG/WebP/GIF only; blocks SVG/HTML/JS), plus strict CSP (`default-src 'none'`) for archived `/raw/<slug>` snapshots.
+  - Custom XSS-hardened vanilla Markdown renderer verified by automated Node.js XSS regression tests.
+- **AI Agent Ready**: One-click **Copy AI Reference** and **Copy Enrichment Prompt** buttons in the WebUI, plus a cross-host `/save` skill template ([skill/save/SKILL.md](skill/save/SKILL.md)).
+
+## Architecture & Data Flow
 
 ```text
-[公開網頁 / YouTube / 手動筆記 / AI Agent (/save)]
+[Public Web Page / YouTube / Manual Note / AI Agent (/save)]
                          │
                          ▼
-        安全檢查（SSRF 防護 + 光柵魔數驗證）
+        Security Gate (SSRF Guard + Raster Magic-Byte Validation)
                          │
          ┌───────────────┴───────────────┐
          ▼                               ▼
@@ -35,68 +50,72 @@
          │                               │
          └───────────────┬───────────────┘
                          ▼
-        純檔案事實來源：articles/<slug>/
-        ├── meta.json   (中繼資料、狀態、標籤、附圖清單)
-        ├── source.md   (乾淨原文 / YouTube 章節逐字稿)
-        ├── zh-tw.md    (結構化繁體中文深度解析)
-        ├── raw.html    (選填：原頁 HTML 快照)
-        └── assets/     (選填：本機光柵附圖)
+        Plain-File Source of Truth: articles/<slug>/
+        ├── meta.json   (metadata, reading status, tags, asset manifest)
+        ├── source.md   (clean original snapshot / YouTube chapter transcript)
+        ├── zh-tw.md    (structured Traditional Chinese analysis / notes)
+        ├── raw.html    (optional: archived raw HTML snapshot)
+        └── assets/     (optional: local raster images)
                          │
-                         ▼  (build_index.py 單一交易原子重建)
-        衍生索引層：data/
-        ├── index.sqlite (articles 主表 + articles_fts FTS5 虛擬表)
-        └── catalog.json (確定性統計與篩選目錄)
+                         ▼  (build_index.py atomic single-transaction rebuild)
+        Derived Index Layer: data/
+        ├── index.sqlite (articles table + articles_fts FTS5 virtual table)
+        └── catalog.json (deterministic stats and filter catalog)
                          │
-                         ▼  (唯讀查詢 mode=ro)
-        原生本機 WebUI (http://127.0.0.1:5136/) & CLI search
+                         ▼  (read-only queries: SQLite mode=ro)
+        Local WebUI (http://127.0.0.1:5136/) & CLI search
 ```
 
-### 模組職責分工
+### Module Responsibilities
 
-| 模組 | 職責 |
+| Module | Responsibility |
 | --- | --- |
-| `library_core.py` | 權威核心：路徑解析（`ARTICLE_VAULT_HOME`）、Schema 驗證、安全路徑與 symlink 邊界檢查、事前備份、原子寫入、中英文 FTS5 分詞與唯讀查詢 |
-| `build_index.py` | 掃描 `articles/*` 並於單一 SQLite 交易內原子重建 `data/index.sqlite`（FTS5）與確定性 `data/catalog.json` |
-| `ingest.py` | CLI 工具：提供 `add`（含 `--update` 自動備份）、`status`、`search`、`stats` 完整性檢查 |
-| `web_capture.py` | WebUI 收錄與編輯後端：內建 SSRF 檢查、可選 Scrapling／標準庫 urllib 網頁與附圖擷取、可選 `yt-dlp` YouTube 章節字幕轉換、手動建檔與編輯回滾 |
-| `server.py` | `127.0.0.1` 本機 HTTP 伺服器：提供靜態前端、JSON API、`/assets/` 安全圖片服務與 `/raw/` 嚴格 CSP 快照 |
-| `web/` | 原生前端（`index.html`、`app.css`、`app.js`）：Pigment 礦物配色、雙欄閱讀器、防 XSS Markdown 渲染器、收錄與編輯對話框 |
-| `skill/save/SKILL.md` | 跨宿主 AI Agent `/save` 技能範本，引導代理完成安全抓取、撰寫繁中解析與自動入庫 |
+| `library_core.py` | Authoritative core: root resolution (`ARTICLE_VAULT_HOME`), schema validation, safe subpath & symlink boundary checks, pre-write backups, atomic file replacement, CJK/English FTS5 tokenization, and read-only queries |
+| `build_index.py` | Scans `articles/*` and atomically rebuilds `data/index.sqlite` (FTS5) and deterministic `data/catalog.json` inside a single SQLite transaction |
+| `ingest.py` | CLI tool for `add` (with `--update` pre-write backup), `status` updates, `search`, and `stats` integrity verification |
+| `web_capture.py` | Capture & edit backend: SSRF URL checker, optional `scrapling` / stdlib `urllib` fetcher, raster image downloader, optional `yt-dlp` YouTube transcript converter, manual creation, and rollback-safe editing |
+| `server.py` | Local `127.0.0.1` HTTP server serving static UI assets, JSON APIs, `/assets/` raster media, and strict-CSP `/raw/` snapshots |
+| `web/` | Vanilla frontend (`index.html`, `app.css`, `app.js`): Mineral light/dark theme, dual-pane reader, XSS-hardened Markdown renderer, and capture/edit modals |
+| `skill/save/SKILL.md` | Cross-host AI Agent `/save` skill template for safe URL fetching, structured note generation, and automatic indexing |
 
-## 目錄結構
+### Repository Layout
 
 ```text
 local-article-vault/
-├── articles/                   # 個人收藏文章目錄（每篇一個 <slug>/ 資料夾）
+├── articles/                   # Your archived articles (one <slug>/ folder per entry)
+├── docs/
+│   └── screenshots/            # Sanitized WebUI screenshots
 ├── examples/
-│   └── sample-article/         # 內建純教學示範文章（meta.json / source.md / zh-tw.md）
-├── web/                        # 原生前端介面（index.html / app.css / app.js）
+│   └── sample-article/         # Built-in tutorial article (meta.json / source.md / zh-tw.md)
+├── web/                        # Vanilla WebUI (index.html / app.css / app.js)
 ├── skill/
-│   └── save/SKILL.md           # 跨宿主 AI Agent /save 技能範本
+│   └── save/SKILL.md           # Cross-host AI Agent /save skill template
 ├── tests/
-│   └── test_library.py         # 完整自動化測試套件（全隔離 tempfile，不污染工作區）
-├── library_core.py             # 核心共用模組
-├── build_index.py              # SQLite FTS5 與 catalog.json 建置器
-├── ingest.py                   # CLI 收錄、搜尋、狀態管理與統計工具
-├── web_capture.py              # 網址安全擷取、YouTube 字幕、手動收錄與線上編輯模組
-├── server.py                   # 本機 WebUI 與 JSON API 伺服器
-├── start.command               # 跨終端／macOS 雙擊背景啟動腳本
+│   └── test_library.py         # Isolated unittest suite (runs in tempfile + ephemeral port 0)
+├── library_core.py             # Core library
+├── build_index.py              # SQLite FTS5 & catalog.json builder
+├── ingest.py                   # CLI tool (add / status / search / stats)
+├── web_capture.py              # Safe URL capture, YouTube transcripts & live editor backend
+├── server.py                   # Local 127.0.0.1 WebUI & JSON API server
+├── start.command               # Detached launcher script (macOS double-click friendly)
 ├── LICENSE                     # MIT License
-└── README.md
+├── README.md                   # English documentation
+└── README.zh-TW.md             # Traditional Chinese documentation
 ```
 
-## 快速開始
+## Quick Start
 
-### 環境需求
-- **必要**：Python 3.10 以上（僅使用標準庫）
-- **選用**：
-  - `yt-dlp`：如需自動擷取 YouTube 公開影片章節與字幕（例如 `brew install yt-dlp` 或 `pip install yt-dlp`）
-  - `scrapling`：如需更強的公開網頁反爬／動態擷取能力（未安裝時會自動回退使用 Python 標準庫安全擷取）
-  - `node`：僅在執行 `tests/test_library.py` 內的前端 Markdown XSS 回歸測試時需要
+### Requirements
 
-### 1. 一鍵匯入範例文章並建置索引
+- **Required**: Python 3.10+ (standard library only)
+- **Optional**:
+  - `yt-dlp`: For capturing chapters and subtitles from public YouTube videos (e.g., `brew install yt-dlp` or `pip install yt-dlp`)
+  - `scrapling`: For enhanced public webpage extraction on dynamic sites (automatically falls back to Python `urllib` if absent)
+  - `node`: Only required to run the frontend Markdown XSS regression tests inside `tests/test_library.py`
 
-方式 A（透過 CLI 完整走一遍收錄與索引建置）：
+### 1. Import the Sample Article & Build the Index
+
+**Option A — Full CLI ingestion workflow:**
 ```bash
 python3 ingest.py add \
   --slug welcome-local-article-vault \
@@ -113,88 +132,95 @@ python3 ingest.py add \
   --zh-file examples/sample-article/zh-tw.md
 ```
 
-方式 B（直接複製範例資料夾並重建索引）：
+**Option B — Copy the sample folder and rebuild the index:**
 ```bash
 cp -R examples/sample-article articles/welcome-local-article-vault
 python3 build_index.py
 ```
 
-確認索引與完整性：
+Verify vault integrity and test search:
 ```bash
 python3 ingest.py stats
-python3 ingest.py search "全文檢索"
+python3 ingest.py search "FTS5"
 ```
 
-### 2. 啟動本機 WebUI
+### 2. Launch the Local WebUI
 
-- **背景常駐啟動（macOS 可直接雙擊）**：
+- **Detached background start (macOS double-click supported):**
   ```bash
   ./start.command
-  # 或指定自訂連接埠：
+  # Or specify a custom port:
   PORT=5200 ./start.command
   ```
-- **前景開發啟動**：
+- **Foreground start:**
   ```bash
   python3 server.py
-  # 或明確指定連接埠與收藏庫目錄：
+  # Or explicitly specify port and vault root:
   python3 server.py --port 5136 --root ~/Documents/local-article-vault
   ```
 
-啟動後在瀏覽器開啟 `http://127.0.0.1:5136/`（或指定的 `PORT`）即可使用。
+Open `http://127.0.0.1:5136/` (or your custom `PORT`) in your browser.
 
-### 3. 常用 CLI 指令
+### 3. Common CLI Commands
 
 ```bash
-# 重建 SQLite FTS5 與 catalog.json 索引
+# Atomically rebuild SQLite FTS5 and catalog.json
 python3 build_index.py
 
-# 全文檢索（支援中英文、子字串、狀態／標籤／來源篩選）
+# Full-text search (English, CJK, substring fallback, status/tag/source filters)
 python3 ingest.py search "SQLite"
 python3 ingest.py search "檢索" --status 待讀 --tag FTS5
 
-# 更新文章狀態與落地備註（自動備份原 meta.json 並重建索引）
-python3 ingest.py status welcome-local-article-vault 已讀 --note "已完成本機環境實測"
+# Update article reading status and applied note (backs up meta.json before writing)
+python3 ingest.py status welcome-local-article-vault 已讀 --note "Verified locally"
 
-# 檢查整庫完整性與統計分布（可加 --json）
+# Audit vault integrity and print statistics (add --json for machine-readable output)
 python3 ingest.py stats
 ```
 
-## 環境變數與設定
+## Configuration & Environment Variables
 
-所有設定均為選填，未設定時自動採用合理預設值：
+All environment variables are optional and fall back to safe defaults:
 
-| 環境變數 | 預設值 | 說明 |
+| Variable | Default | Description |
 | --- | --- | --- |
-| `ARTICLE_VAULT_HOME` | 腳本所在目錄 | 指定文章收藏庫根目錄（CLI 與伺服器預設 `--root` 來源，例如 `~/Documents/local-article-vault`） |
-| `PORT` | `5136` | 指定 WebUI 伺服器監聽埠與 CLI 輸出連結埠號（僅綁定 `127.0.0.1`） |
-| `ARTICLE_VAULT_DEFAULT_AUTHOR` | `未知作者` | WebUI 手動新增筆記未填寫作者時的預設作者名稱 |
-| `ARTICLE_VAULT_CHECK_URL_SCRIPT` | 內建標準庫檢查 | 指定自訂外部 URL 安全檢查腳本路徑（exit 0 放行，非 0 阻擋） |
-| `ARTICLE_VAULT_SCRAPLING_PYTHON` | 自動偵測當前 Python | 若將 `scrapling` 安裝在獨立虛擬環境，可指向該 `.venv/bin/python` |
+| `ARTICLE_VAULT_HOME` | Script directory | Default vault root directory for CLI and server `--root` (e.g., `~/Documents/local-article-vault`) |
+| `PORT` | `5136` | Local WebUI listening port and CLI output link port (always bound to `127.0.0.1`) |
+| `ARTICLE_VAULT_DEFAULT_AUTHOR` | `未知作者` | Default author name when creating a manual note without an author in WebUI |
+| `ARTICLE_VAULT_CHECK_URL_SCRIPT` | Built-in stdlib guard | Optional path to a custom external URL safety check script (exit `0` allows, non-zero blocks) |
+| `ARTICLE_VAULT_SCRAPLING_PYTHON` | Current Python | Path to a dedicated `.venv/bin/python` if `scrapling` is installed in an isolated virtualenv |
 
-## 搭配 AI Agent `/save` Skill 使用
+## Privacy & Local-First Security
 
-專案內附跨宿主技能定義檔：[skill/save/SKILL.md](skill/save/SKILL.md)。
+- **100% Local Data Ownership**: Zero telemetry, zero cloud sync lock-in, and zero required third-party APIs. Your `articles/` folder contains plain Markdown and JSON files that you can back up, version-control, or grep directly.
+- **Safe Derived Index**: `data/index.sqlite` and `data/catalog.json` are strictly derived artifacts opened in read-only mode (`mode=ro`) during search and rebuilt atomically in a single transaction.
+- **Backup Before Mutate**: Updates via CLI or WebUI automatically copy existing files to `backups/` and use atomic `os.replace` swaps with rollback on error.
+- **Hardened Loopback Server**: Strictly bound to `127.0.0.1` with `Host`/`Origin` validation, SSRF IP/scheme/redirect blocking, raster-only magic-byte verification, and strict CSP on archived HTML snapshots.
 
-1. 將專案放置於本機目錄（例如 `~/Documents/local-article-vault`），或於 shell 設定 `export ARTICLE_VAULT_HOME="$HOME/Documents/local-article-vault"`。
-2. 將 `skill/save/` 複製或軟連結至你的 AI Agent 技能目錄（依宿主工具而定）。
-3. 在對話中輸入 `/save <公開網址或筆記文字>`，Agent 即會依序執行：
-   - 呼叫 `web_capture.run_check_url` 驗證網址安全
-   - 自動分流擷取網頁或 YouTube 字幕章節
-   - 依固定結構撰寫繁體中文深度解析（`zh-tw.md`）
-   - 呼叫 `ingest.py add` 入庫、重建 SQLite FTS5 索引並回傳本機閱讀連結
+## AI Agent `/save` Skill Integration
 
-## 執行自動化測試
+This repository includes a cross-host agent skill template at [skill/save/SKILL.md](skill/save/SKILL.md):
 
-所有測試均在系統 `tempfile.TemporaryDirectory()` 隔離沙箱與隨機暫存埠（`port=0`）執行，不會改動專案目錄或產生殘留檔案：
+1. Place this repository in your preferred local directory (e.g., `~/Documents/local-article-vault`) or set `export ARTICLE_VAULT_HOME="$HOME/Documents/local-article-vault"`.
+2. Copy or symlink `skill/save/` into your AI Agent's skills directory.
+3. Invoke `/save <public-url-or-note>` in your agent session to automatically:
+   - Validate URL safety via `web_capture.run_check_url`
+   - Fetch the public webpage or YouTube chapter transcript
+   - Write a structured Traditional Chinese summary (`zh-tw.md`)
+   - Ingest via `ingest.py add`, rebuild SQLite FTS5, and return a direct `http://127.0.0.1:5136/#<slug>` link
+
+## Running Automated Tests
+
+All tests execute inside isolated `tempfile.TemporaryDirectory()` sandboxes on ephemeral ports (`port=0`), leaving your repository untouched:
 
 ```bash
-# 1. 語法檢查
+# 1. Syntax check
 python3 -m py_compile library_core.py build_index.py ingest.py server.py web_capture.py tests/test_library.py
 
-# 2. 執行完整單元與整合測試
+# 2. Full unit & integration test suite
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v
 ```
 
-## 授權條款
+## License
 
-本專案採用 [MIT License](LICENSE) 授權。
+This project is licensed under the [MIT License](LICENSE).
